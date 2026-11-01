@@ -200,3 +200,70 @@ export function productCard(p, { withPrice = true } = {}) {
       ${withPrice ? `<a class="btn btn-sm" href="${href}">Ver producto</a>` : ''}
     </article>`;
 }
+
+// ---------- Cartel de preventa (centrado, con flechas si hay varias) ----------
+export function presaleModal(list) {
+  if (!list.length || $('#presale-modal')) return;
+  let i = 0;
+  const box = document.createElement('div');
+  box.className = 'pm-back';
+  box.id = 'presale-modal';
+  box.innerHTML = `
+    <div class="pm" role="dialog" aria-modal="true" aria-label="Preventa">
+      <button type="button" class="pm-close" aria-label="Cerrar">×</button>
+      <div class="pm-body"></div>
+      ${list.length > 1 ? `
+        <div class="pm-nav">
+          <button type="button" class="ps-arrow" data-dir="-1" aria-label="Anterior">‹</button>
+          <span class="pm-count" aria-live="polite"></span>
+          <button type="button" class="ps-arrow" data-dir="1" aria-label="Siguiente">›</button>
+        </div>` : ''}
+    </div>`;
+  const draw = () => {
+    const p = list[i];
+    const price = priceOf(p);
+    const href = `producto.html?p=${encodeURIComponent(p.slug)}`;
+    box.querySelector('.pm-body').innerHTML = `
+      <a href="${href}" class="pm-img">${img(p.images[0], p.name, '[Foto de preventa]')}</a>
+      <div class="pm-text">
+        <p class="eyebrow">Preventa${p.launch_date ? ` · Lanzamiento ${esc(p.launch_date)}` : ''}</p>
+        <h2>${esc(p.name)}</h2>
+        ${p.short_desc ? `<p class="muted small">${esc(p.short_desc)}</p>` : ''}
+        ${price !== null ? `<p class="price">${formatPrice(price)}</p>` : ''}
+        <a class="btn btn-dark" href="${href}">Quiero que me avisen</a>
+      </div>`;
+    const count = box.querySelector('.pm-count');
+    if (count) count.textContent = `${i + 1} / ${list.length}`;
+  };
+  const close = () => {
+    box.remove();
+    document.body.classList.remove('no-scroll');
+    document.removeEventListener('keydown', onKey);
+    if (location.hash === '#preventa') history.replaceState(null, '', location.pathname + location.search);
+  };
+  const move = d => { i = (i + d + list.length) % list.length; draw(); };
+  const onKey = e => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowRight') move(1);
+    if (e.key === 'ArrowLeft') move(-1);
+  };
+  box.addEventListener('click', e => {
+    if (e.target === box || e.target.closest('.pm-close')) return close();
+    const a = e.target.closest('[data-dir]');
+    if (a) move(Number(a.dataset.dir));
+  });
+  // deslizar con el dedo
+  let x0 = null;
+  box.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', e => {
+    if (x0 === null || list.length < 2) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1);
+    x0 = null;
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.append(box);
+  document.body.classList.add('no-scroll');
+  draw();
+  box.querySelector('.pm-close').focus();
+}

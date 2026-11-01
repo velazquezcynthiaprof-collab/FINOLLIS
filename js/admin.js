@@ -23,6 +23,23 @@ const fmt = d => (d ? new Date(d).toLocaleString('es-UY', { dateStyle: 'short', 
 const money = (n, c) => `${CONFIG.countries[c].currency} ${Number(n).toLocaleString('es-UY')}`;
 const stamp = (when, who) => when ? `${fmt(when)}${who ? ` · ${esc(who)}` : ''}` : '';
 
+// Talles disponibles para elegir por rango
+const SIZES = {
+  letra: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+  numero: Array.from({ length: 14 }, (_, i) => String(24 + i * 2)), // 24 a 50
+};
+const DEFAULT_RANGE = { letra: { from: 2, to: 5 }, numero: { from: 2, to: 11 } }; // S–XL, 28–46
+
+// Deduce tipo y rango a partir de los talles ya guardados
+function guessSizes(variants) {
+  const names = variants.map(v => v.name);
+  for (const type of ['letra', 'numero']) {
+    const idx = names.map(n => SIZES[type].indexOf(n));
+    if (idx.length && idx.every(i => i >= 0)) return { type, from: Math.min(...idx), to: Math.max(...idx) };
+  }
+  return { type: 'unico', from: 0, to: 0 };
+}
+
 // Ejecuta una acción con el botón deshabilitado y muestra el error si falla
 async function run(btn, fn, okMsg) {
   if (btn) btn.disabled = true;
@@ -355,7 +372,10 @@ function productForm(p) {
           <select id="f-cat"><option value="ropa">Ropa</option><option value="accesorios">Accesorios</option></select></div>
         <div><label for="f-col">Colección</label>
           <select id="f-col"><option value="">— Sin colección —</option>
-            ${state.collections.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+            ${state.collections.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>
+          <p class="hint">${state.collections.length
+            ? 'Sin colección = no aparece en la página Colección (sí en preventa o por link directo).'
+            : 'Todavía no hay colecciones: creala en la pestaña <b>Colecciones</b>. Sin colección, el producto no aparece en la página Colección.'}</p></div>
         <div id="launch-wrap" class="full"><label for="f-launch">Fecha de lanzamiento (preventa)</label>
           <input id="f-launch" placeholder="Ej: 15 de noviembre" value="${esc(p.launch_date)}"></div>
         <div><label for="f-puy">Precio Uruguay (UYU)</label><input id="f-puy" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.price_uy ?? '')}">
@@ -372,13 +392,21 @@ function productForm(p) {
       </fieldset>
 
       <fieldset>
-        <legend>Stock por país</legend>
-        <p class="hint">Si el producto tiene talles o colores, agregá una fila por cada uno. Si no, dejá una sola fila “Único”.</p>
+        <legend>Talles y stock por país</legend>
+        <div class="cols">
+          <div class="full"><label for="size-type">Tipo de talle</label>
+            <select id="size-type">
+              <option value="unico">Talle único / sin talle</option>
+              <option value="letra">Letras (XXS a XXXL)</option>
+              <option value="numero">Números (${SIZES.numero[0]} a ${SIZES.numero.at(-1)})</option>
+            </select></div>
+          <div class="size-range"><label for="size-from">Desde</label><select id="size-from"></select></div>
+          <div class="size-range"><label for="size-to">Hasta</label><select id="size-to"></select></div>
+        </div>
         <table class="vtable">
-          <thead><tr><th>Talle / opción</th><th>Uruguay</th><th>Argentina</th><th></th></tr></thead>
+          <thead><tr><th>Talle</th><th>Uruguay</th><th>Argentina</th></tr></thead>
           <tbody id="vrows"></tbody>
         </table>
-        <button type="button" class="add-row" id="addv">+ Agregar talle / opción</button>
       </fieldset>
 
       <div class="actions">
@@ -425,29 +453,52 @@ function productForm(p) {
     drawImgs();
   });
 
+  // Talles: tipo (único / letras / números) + rango desde-hasta. Al cambiar el rango
+  // se conserva el stock (y el id) de los talles que siguen estando.
+  const kept = new Map(variants.map(v => [v.name, v]));
+  const size = guessSizes(variants);
+  $('#size-type').value = size.type;
+
   const drawVariants = () => {
     $('#vrows').innerHTML = variants.map((v, i) => `
       <tr>
-        <td><input data-v="${i}" data-k="name" value="${esc(v.name)}" required aria-label="Talle u opción"></td>
-        <td><input data-v="${i}" data-k="stock_uy" type="number" min="0" step="1" inputmode="numeric" value="${v.stock_uy}" aria-label="Stock Uruguay"></td>
-        <td><input data-v="${i}" data-k="stock_ar" type="number" min="0" step="1" inputmode="numeric" value="${v.stock_ar}" aria-label="Stock Argentina"></td>
-        <td>${variants.length > 1 ? `<button type="button" class="x" data-xv="${i}" aria-label="Quitar">×</button>` : ''}</td>
+        <td class="size-name">${esc(v.name)}</td>
+        <td><input data-v="${i}" data-k="stock_uy" type="number" min="0" step="1" inputmode="numeric" value="${v.stock_uy}" aria-label="Stock Uruguay talle ${esc(v.name)}"></td>
+        <td><input data-v="${i}" data-k="stock_ar" type="number" min="0" step="1" inputmode="numeric" value="${v.stock_ar}" aria-label="Stock Argentina talle ${esc(v.name)}"></td>
       </tr>`).join('');
   };
-  drawVariants();
+  const applySizes = () => {
+    variants.forEach(v => kept.set(v.name, v));
+    const names = size.type === 'unico' ? ['Único'] : SIZES[size.type].slice(size.from, size.to + 1);
+    variants = names.map(n => kept.get(n) || { name: n, stock_uy: 0, stock_ar: 0 });
+    drawVariants();
+  };
+  const drawRange = () => {
+    document.querySelectorAll('.size-range').forEach(el => (el.hidden = size.type === 'unico'));
+    if (size.type === 'unico') return;
+    const opts = SIZES[size.type].map((n, i) => `<option value="${i}">${n}</option>`).join('');
+    $('#size-from').innerHTML = $('#size-to').innerHTML = opts;
+    $('#size-from').value = size.from;
+    $('#size-to').value = size.to;
+  };
+  $('#size-type').addEventListener('change', e => {
+    size.type = e.target.value;
+    if (size.type !== 'unico') Object.assign(size, DEFAULT_RANGE[size.type]);
+    drawRange();
+    applySizes();
+  });
+  ['from', 'to'].forEach(k => $(`#size-${k}`).addEventListener('change', e => {
+    size[k] = Number(e.target.value);
+    if (size.from > size.to) [size.from, size.to] = [size.to, size.from];
+    drawRange();
+    applySizes();
+  }));
   $('#vrows').addEventListener('input', e => {
     const { v, k } = e.target.dataset;
-    if (v !== undefined) variants[v][k] = k === 'name' ? e.target.value : Math.max(0, parseInt(e.target.value, 10) || 0);
+    if (v !== undefined) variants[v][k] = Math.max(0, parseInt(e.target.value, 10) || 0);
   });
-  $('#vrows').addEventListener('click', e => {
-    const x = e.target.closest('[data-xv]');
-    if (x) { variants.splice(x.dataset.xv, 1); drawVariants(); }
-  });
-  $('#addv').addEventListener('click', () => {
-    if (variants.length === 1 && variants[0].name === 'Único') variants[0].name = '';
-    variants.push({ name: '', stock_uy: 0, stock_ar: 0 });
-    drawVariants();
-  });
+  drawRange();
+  applySizes();
 
   $('#cancel').addEventListener('click', () => show('productos'));
   $('#del')?.addEventListener('click', async e => {

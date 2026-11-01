@@ -1,6 +1,6 @@
 import { getActiveCollection, listProducts, getSettings } from './data.js';
 import {
-  renderChrome, newsletterBlock, bindSubscribeForms, productCard, img, esc, $, priceOf, formatPrice,
+  renderChrome, newsletterBlock, bindSubscribeForms, productCard, img, esc, $, presaleModal,
 } from './ui.js';
 
 renderChrome('inicio');
@@ -8,39 +8,10 @@ renderChrome('inicio');
 const [col, products, s] = await Promise.all([getActiveCollection(), listProducts(), getSettings()]);
 const firstOf = cat => products.find(p => p.category === cat && p.images[0])?.images[0];
 const presales = products.filter(p => p.status === 'preventa');
+const inCollection = products.filter(p => col && p.collection_id === col.id && p.status !== 'preventa');
 const cover = s.hero_image || col?.cover_url;
 
-// Preventas: lo primero que se ve. Si hay varias, se navega entre ellas.
-const presaleBlock = !presales.length ? '' : `
-  <section class="presales" id="preventa" aria-roledescription="carrusel" aria-label="Preventas">
-    <div class="ps-track" id="ps-track">
-      ${presales.map((p, i) => {
-        const price = priceOf(p);
-        const href = `producto.html?p=${encodeURIComponent(p.slug)}`;
-        return `
-          <article class="ps-slide" aria-label="${i + 1} de ${presales.length}">
-            <a href="${href}" class="ps-img">${img(p.images[0], p.name, '[Foto de preventa]')}</a>
-            <div class="ps-text">
-              <p class="eyebrow">Preventa${p.launch_date ? ` · Lanzamiento ${esc(p.launch_date)}` : ''}</p>
-              <h2>${esc(p.name)}</h2>
-              <p class="muted">${esc(p.short_desc)}</p>
-              ${price !== null ? `<p class="price">${formatPrice(price)}</p>` : ''}
-              <a class="btn" href="${href}">Quiero que me avisen</a>
-            </div>
-          </article>`;
-      }).join('')}
-    </div>
-    ${presales.length > 1 ? `
-      <div class="ps-nav wrap">
-        <button type="button" class="ps-arrow" data-dir="-1" aria-label="Anterior">‹</button>
-        <div class="ps-dots">${presales.map((_, i) => `<button type="button" data-i="${i}" aria-label="Preventa ${i + 1}"></button>`).join('')}</div>
-        <button type="button" class="ps-arrow" data-dir="1" aria-label="Siguiente">›</button>
-      </div>` : ''}
-  </section>`;
-
 $('#main').innerHTML = `
-  ${presaleBlock}
-
   <section class="hero ${cover ? 'has-img' : ''}">
     ${img(cover, 'FINOLLIS', '[Foto de portada]', 'hero-img')}
     <div class="hero-text">
@@ -52,6 +23,12 @@ $('#main').innerHTML = `
       </div>
     </div>
   </section>
+
+  ${presales.length ? `
+  <section class="wrap section" id="preventa">
+    <div class="section-head"><h2>Preventa</h2><p class="muted small">Dejá tu email y te avisamos apenas salga.</p></div>
+    <div class="grid">${presales.map(p => productCard(p)).join('')}</div>
+  </section>` : ''}
 
   <section class="wrap section">
     <div class="cats">
@@ -65,8 +42,9 @@ $('#main').innerHTML = `
       <h2>Nuestra colección</h2>
       ${col ? `<p class="muted small">${esc(col.name)}</p>` : ''}
     </div>
-    ${products.length
-      ? `<div class="grid">${products.filter(p => p.status !== 'preventa').slice(0, 8).map(p => productCard(p, { withPrice: false })).join('')}</div>`
+    ${inCollection.length
+      ? `<div class="grid">${inCollection.slice(0, 8).map(p => productCard(p, { withPrice: false })).join('')}</div>
+         <p class="more"><a class="btn btn-inline" href="coleccion.html">Ver toda la colección</a></p>`
       : '<p class="empty">Pronto vas a ver nuestras prendas acá.</p>'}
   </section>
 
@@ -74,18 +52,10 @@ $('#main').innerHTML = `
 
 bindSubscribeForms();
 
-// Carrusel (deslizar con el dedo, flechas o puntos)
-const track = $('#ps-track');
-if (track && presales.length > 1) {
-  const dots = [...document.querySelectorAll('.ps-dots button')];
-  const current = () => Math.round(track.scrollLeft / track.clientWidth);
-  const go = i => track.scrollTo({ left: ((i + presales.length) % presales.length) * track.clientWidth, behavior: 'smooth' });
-  const mark = () => dots.forEach((d, i) => d.classList.toggle('on', i === current()));
-  track.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
-  document.querySelector('.ps-nav').addEventListener('click', e => {
-    const a = e.target.closest('[data-dir]'), d = e.target.closest('[data-i]');
-    if (a) go(current() + Number(a.dataset.dir));
-    if (d) go(Number(d.dataset.i));
-  });
-  mark();
+// Cartel de preventa: aparece al abrir la web (una vez por visita) o desde el menú "Preventa"
+if (presales.length) {
+  let seen = false;
+  try { seen = sessionStorage.getItem('finollis_presale_seen'); sessionStorage.setItem('finollis_presale_seen', '1'); } catch {}
+  if (!seen || location.hash === '#preventa') presaleModal(presales);
+  window.addEventListener('hashchange', () => { if (location.hash === '#preventa') presaleModal(presales); });
 }
