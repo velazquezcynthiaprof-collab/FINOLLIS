@@ -57,6 +57,8 @@ async function run(btn, fn, okMsg) {
 // ---------- Login ----------
 async function start() {
   if (await db.isAdmin()) return enter();
+  const idleOut = sessionStorage.getItem('finollis_idle_out');
+  sessionStorage.removeItem('finollis_idle_out');
   main.innerHTML = `
     <form class="login" id="login">
       <h1>Ingresar</h1>
@@ -66,7 +68,7 @@ async function start() {
       <label for="pass">Contraseña</label>
       <input id="pass" type="password" autocomplete="current-password" ${db.isDemo ? '' : 'required'}>
       <button class="btn btn-dark" type="submit">Entrar</button>
-      <p class="err" id="err" aria-live="polite"></p>
+      <p class="err" id="err" aria-live="polite">${idleOut ? 'Tu sesión se cerró por 30 minutos sin actividad. Volvé a ingresar.' : ''}</p>
     </form>`;
   $('#login').addEventListener('submit', async e => {
     e.preventDefault();
@@ -86,6 +88,7 @@ async function enter() {
   state.admin = await db.currentAdmin();
   $('#who').textContent = `Hola, ${state.admin}`;
   $('#logout').hidden = false;
+  watchIdle();
   await reload();
   show();
 }
@@ -94,6 +97,28 @@ $('#logout').addEventListener('click', async () => {
   await db.signOut();
   location.reload();
 });
+
+// Cierre de sesión automático tras 30 minutos sin actividad (también si se recarga la página)
+const IDLE_MS = 30 * 60 * 1000;
+const IDLE_KEY = 'finollis_last_activity';
+function watchIdle() {
+  const last = Number(sessionStorage.getItem(IDLE_KEY)) || Date.now();
+  const touch = () => sessionStorage.setItem(IDLE_KEY, String(Date.now()));
+  const expire = async () => {
+    await db.signOut();
+    sessionStorage.removeItem(IDLE_KEY);
+    sessionStorage.setItem('finollis_idle_out', '1');
+    location.reload();
+  };
+  if (Date.now() - last > IDLE_MS) return expire();
+  touch();
+  let t = 0;
+  ['click', 'keydown', 'input', 'scroll', 'touchstart'].forEach(ev =>
+    addEventListener(ev, () => { if (Date.now() - t > 5000) { t = Date.now(); touch(); } }, { passive: true, capture: true }));
+  setInterval(() => {
+    if (Date.now() - Number(sessionStorage.getItem(IDLE_KEY)) > IDLE_MS) expire();
+  }, 30000);
+}
 
 async function reload() {
   [state.products, state.collections, state.subs, state.orders, state.activity, state.settings] = await Promise.all([

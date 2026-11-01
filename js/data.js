@@ -31,7 +31,10 @@ let sb = null;
 async function client() {
   if (!sb) {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm');
-    sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+    // La sesión de las administradoras vive en sessionStorage: se borra al cerrar el navegador
+    // (y la sesión vieja que pudiera haber quedado en localStorage se descarta)
+    try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch {}
+    sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { auth: { storage: sessionStorage } });
   }
   return sb;
 }
