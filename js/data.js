@@ -7,15 +7,25 @@ export const isDemo = !CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey;
 
 // Textos editables desde el panel (pestaña "Portada y textos")
 export const DEFAULT_SETTINGS = {
-  hero_image: '',
+  hero_images: '[]',   // JSON: [{ url, title?, text? }] — fotos de portada que rotan
+  hero_image: '',      // (versión anterior: una sola foto)
   hero_eyebrow: 'Ropa y accesorios artesanales',
   hero_title: 'Lo simple, hecho con cariño.',
   hero_text: 'FINOLLIS es una marca artesanal de ropa y accesorios, con una mirada delicada y un espíritu vintage.',
-  hero_button: 'Ver colección',
+  hero_button: 'Explorar productos',
   marca_title: 'Hecho a mano, con tiempo y cariño.',
   marca_text: 'FINOLLIS nace en Uruguay de las ganas de hacer ropa y accesorios simples, delicados y con un espíritu vintage. Cada prenda se confecciona en pequeñas tandas, cuidando los materiales y los detalles.\n\nHoy llegamos a Uruguay y Argentina, y seguimos creciendo de a poco, como nos gusta.',
   marca_image: '',
 };
+
+// Fotos de portada a partir de los textos guardados
+export function heroSlides(s) {
+  let list = [];
+  try { list = JSON.parse(s.hero_images || '[]'); } catch {}
+  list = list.filter(x => x && x.url);
+  if (!list.length && s.hero_image) list = [{ url: s.hero_image }];
+  return list;
+}
 
 let sb = null;
 async function client() {

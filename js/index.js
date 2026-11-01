@@ -1,25 +1,39 @@
-import { getActiveCollection, listProducts, getSettings } from './data.js';
+import { listCollections, listProducts, getSettings, heroSlides } from './data.js';
 import {
   renderChrome, newsletterBlock, bindSubscribeForms, productCard, img, esc, $, presaleModal,
 } from './ui.js';
 
 renderChrome('inicio');
 
-const [col, products, s] = await Promise.all([getActiveCollection(), listProducts(), getSettings()]);
+const [cols, products, s] = await Promise.all([listCollections(), listProducts(), getSettings()]);
+const col = cols.find(c => c.active) || cols[0] || null;
 const firstOf = cat => products.find(p => p.category === cat && p.images[0])?.images[0];
 const presales = products.filter(p => p.status === 'preventa');
 const inCollection = products.filter(p => col && p.collection_id === col.id);
-const cover = s.hero_image || col?.cover_url;
+
+// Portada: varias fotos que pasan solas. Cada una puede tener su propio título/texto;
+// si no, usa el texto común.
+let slides = heroSlides(s);
+if (!slides.length && col?.cover_url) slides = [{ url: col.cover_url }];
+const textOf = sl => ({ title: sl?.title || s.hero_title, text: sl?.text || s.hero_text });
 
 $('#main').innerHTML = `
-  <section class="hero ${cover ? 'has-img' : ''}">
-    ${img(cover, 'FINOLLIS', '[Foto de portada]', 'hero-img')}
+  <section class="hero ${slides.length ? 'has-img' : ''}" aria-roledescription="carrusel" aria-label="Portada">
+    <div class="hero-media">
+      ${slides.length
+        ? slides.map((sl, i) => `<img class="hero-slide ${i ? '' : 'on'}" src="${esc(sl.url)}" alt="" ${i ? 'loading="lazy"' : ''}>`).join('')
+        : '<div class="ph hero-slide on">[Foto de portada]</div>'}
+    </div>
     <div class="hero-text">
       <div class="wrap">
         <p class="eyebrow">${esc(s.hero_eyebrow)}</p>
-        <h1>${esc(s.hero_title)}</h1>
-        <p>${esc(s.hero_text)}</p>
+        <div class="hero-copy" aria-live="polite">
+          <h1>${esc(textOf(slides[0]).title)}</h1>
+          <p>${esc(textOf(slides[0]).text)}</p>
+        </div>
         <a class="btn" href="coleccion.html">${esc(s.hero_button)}</a>
+        ${slides.length > 1 ? `<div class="hero-dots">${slides.map((_, i) =>
+          `<button type="button" data-slide="${i}" class="${i ? '' : 'on'}" aria-label="Foto ${i + 1}"></button>`).join('')}</div>` : ''}
       </div>
     </div>
   </section>
@@ -52,10 +66,43 @@ $('#main').innerHTML = `
 
 bindSubscribeForms();
 
+// Rotación de la portada (cada 6 s; se frena si la persona prefiere menos movimiento)
+if (slides.length > 1) {
+  const imgs = [...document.querySelectorAll('.hero-slide')];
+  const dots = [...document.querySelectorAll('.hero-dots button')];
+  const copy = $('.hero-copy');
+  let cur = 0, timer = null;
+  const show = i => {
+    const prev = textOf(slides[cur]), next = textOf(slides[i]);
+    cur = i;
+    imgs.forEach((el, k) => el.classList.toggle('on', k === i));
+    dots.forEach((el, k) => el.classList.toggle('on', k === i));
+    if (prev.title !== next.title || prev.text !== next.text) {
+      copy.classList.add('fade');
+      setTimeout(() => {
+        copy.querySelector('h1').textContent = next.title;
+        copy.querySelector('p').textContent = next.text;
+        copy.classList.remove('fade');
+      }, 350);
+    }
+  };
+  const start = () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    clearInterval(timer);
+    timer = setInterval(() => show((cur + 1) % slides.length), 6000);
+  };
+  $('.hero-dots').addEventListener('click', e => {
+    const b = e.target.closest('[data-slide]');
+    if (b) { show(Number(b.dataset.slide)); start(); }
+  });
+  document.addEventListener('visibilitychange', () => (document.hidden ? clearInterval(timer) : start()));
+  start();
+}
+
 // Cartel de preventa: aparece al abrir la web (una vez por visita) o desde el menú "Preventa"
 if (presales.length) {
   let seen = false;
   try { seen = sessionStorage.getItem('finollis_presale_seen'); sessionStorage.setItem('finollis_presale_seen', '1'); } catch {}
-  if (!seen || location.hash === '#preventa') presaleModal(presales);
-  window.addEventListener('hashchange', () => { if (location.hash === '#preventa') presaleModal(presales); });
+  if (!seen || location.hash === '#preventa') presaleModal(presales, cols);
+  window.addEventListener('hashchange', () => { if (location.hash === '#preventa') presaleModal(presales, cols); });
 }

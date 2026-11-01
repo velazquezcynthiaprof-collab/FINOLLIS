@@ -555,11 +555,16 @@ function settingsForm() {
       <h2>Portada y textos</h2>
       <p class="hint">Lo que se ve en el Inicio y en La marca. Las preventas aparecen solas arriba de la portada.</p>
       <h3 class="sub-h">Portada del inicio</h3>
-      ${imgField('hero_image', 'Foto de portada · horizontal (en celular se recorta al centro)', true)}
+      <fieldset><legend>Fotos de portada · pasan solas cada 6 segundos</legend>
+        <p class="hint">Mejor horizontales (en celular se recortan al centro). El orden de la lista es el orden en que aparecen.
+          Si una foto no tiene título o texto propio, usa el <b>texto común</b> de abajo.</p>
+        <div id="slides" class="slides"></div>
+        <label class="upload upload-wide">+ Subir fotos de portada<input type="file" accept="image/*" multiple data-slides></label>
+      </fieldset>
       <label for="s-eyebrow">Texto chico de arriba</label><input id="s-eyebrow" data-s="hero_eyebrow">
-      <label for="s-title">Título</label><input id="s-title" data-s="hero_title">
-      <label for="s-text">Texto</label><textarea id="s-text" rows="3" data-s="hero_text"></textarea>
-      <label for="s-button">Texto del botón</label><input id="s-button" data-s="hero_button">
+      <label for="s-title">Título común</label><input id="s-title" data-s="hero_title">
+      <label for="s-text">Texto común</label><textarea id="s-text" rows="3" data-s="hero_text"></textarea>
+      <label for="s-button">Texto del botón (lleva a los productos)</label><input id="s-button" data-s="hero_button">
       <h3 class="sub-h">La marca</h3>
       <label for="s-mtitle">Título</label><input id="s-mtitle" data-s="marca_title">
       <label for="s-mtext">Texto (dejá una línea en blanco entre párrafos)</label><textarea id="s-mtext" rows="7" data-s="marca_text"></textarea>
@@ -577,12 +582,59 @@ function settingsForm() {
       <div class="tools"><span></span><button type="button" data-rmimg="${key}">Quitar</button></div></figure>` : '') +
       `<label class="upload">${s[key] ? 'Cambiar' : '+ Subir'} foto<input type="file" accept="image/*" data-up="${key}"></label>`;
   };
-  ['hero_image', 'marca_image'].forEach(drawImg);
+  ['marca_image'].forEach(drawImg);
+
+  // Fotos de portada con título/texto propio opcional
+  let slides = db.heroSlides(s).map(x => ({ ...x }));
+  const drawSlides = () => {
+    $('#slides').innerHTML = slides.length ? slides.map((sl, i) => `
+      <div class="slide-item">
+        <div class="slide-thumb">
+          <img src="${esc(sl.url)}" alt="Portada ${i + 1}">
+          <div class="tools">
+            <button type="button" data-smove="${i}" data-dir="-1" ${i ? '' : 'disabled'} aria-label="Subir">‹</button>
+            <span class="muted">${i + 1}</span>
+            <button type="button" data-smove="${i}" data-dir="1" ${i < slides.length - 1 ? '' : 'disabled'} aria-label="Bajar">›</button>
+            <button type="button" data-srm="${i}">Quitar</button>
+          </div>
+        </div>
+        <div class="slide-fields">
+          <label for="sl-t${i}">Título propio (opcional)</label>
+          <input id="sl-t${i}" data-sl="${i}" data-k="title" value="${esc(sl.title || '')}" placeholder="${esc($('#s-title').value)}">
+          <label for="sl-x${i}">Texto propio (opcional)</label>
+          <textarea id="sl-x${i}" data-sl="${i}" data-k="text" rows="2" placeholder="${esc($('#s-text').value)}">${esc(sl.text || '')}</textarea>
+        </div>
+      </div>`).join('') : '<p class="hint">Todavía no hay fotos de portada.</p>';
+  };
+  drawSlides();
+  $('#slides').addEventListener('input', e => {
+    const { sl, k } = e.target.dataset;
+    if (sl !== undefined) slides[sl][k] = e.target.value;
+  });
+  $('#slides').addEventListener('click', e => {
+    const m = e.target.closest('[data-smove]'), r = e.target.closest('[data-srm]');
+    if (m) {
+      const i = Number(m.dataset.smove), j = i + Number(m.dataset.dir);
+      [slides[i], slides[j]] = [slides[j], slides[i]];
+    }
+    if (r) slides.splice(Number(r.dataset.srm), 1);
+    if (m || r) drawSlides();
+  });
   $('#sform').addEventListener('click', e => {
     const r = e.target.closest('[data-rmimg]');
     if (r) { s[r.dataset.rmimg] = ''; drawImg(r.dataset.rmimg); }
   });
   $('#sform').addEventListener('change', async e => {
+    if (e.target.hasAttribute('data-slides')) {
+      const label = e.target.parentElement;
+      label.firstChild.textContent = 'Subiendo…';
+      try {
+        for (const file of e.target.files) slides.push({ url: await db.uploadImage(file, 2400) });
+      } catch (err) { toast(`No se pudo subir: ${err.message}`); }
+      label.firstChild.textContent = '+ Subir fotos de portada';
+      e.target.value = '';
+      return drawSlides();
+    }
     const key = e.target.dataset.up;
     if (!key) return;
     e.target.parentElement.firstChild.textContent = 'Subiendo…';
@@ -593,6 +645,10 @@ function settingsForm() {
   $('#sform').addEventListener('submit', async e => {
     e.preventDefault();
     document.querySelectorAll('[data-s]').forEach(el => (s[el.dataset.s] = el.value.trim()));
+    s.hero_images = JSON.stringify(slides.map(({ url, title, text }) => ({
+      url, ...(title?.trim() ? { title: title.trim() } : {}), ...(text?.trim() ? { text: text.trim() } : {}),
+    })));
+    s.hero_image = '';
     const changed = Object.fromEntries(Object.entries(s).filter(([k, v]) => v !== state.settings[k]));
     if (!Object.keys(changed).length) return toast('No hay cambios.');
     if (await run(e.target.querySelector('[type=submit]'), () => db.saveSettings(changed), 'Guardado ✓')) refresh('portada');

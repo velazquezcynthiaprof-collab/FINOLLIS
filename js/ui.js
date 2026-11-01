@@ -202,7 +202,7 @@ export function productCard(p, { withPrice = true } = {}) {
 }
 
 // ---------- Cartel de preventa (centrado, con flechas si hay varias) ----------
-export function presaleModal(list) {
+export function presaleModal(list, collections = []) {
   if (!list.length || $('#presale-modal')) return;
   let i = 0;
   const box = document.createElement('div');
@@ -212,28 +212,41 @@ export function presaleModal(list) {
     <div class="pm" role="dialog" aria-modal="true" aria-label="Preventa">
       <button type="button" class="pm-close" aria-label="Cerrar">×</button>
       <div class="pm-body"></div>
-      ${list.length > 1 ? `
-        <div class="pm-nav">
-          <button type="button" class="ps-arrow" data-dir="-1" aria-label="Anterior">‹</button>
-          <span class="pm-count" aria-live="polite"></span>
-          <button type="button" class="ps-arrow" data-dir="1" aria-label="Siguiente">›</button>
-        </div>` : ''}
+      <form class="subscribe-form pm-form">
+        <label for="pm-email">Avisame cuando salga</label>
+        <div class="pm-row">
+          <input id="pm-email" type="email" name="email" required placeholder="Tu email" autocomplete="email">
+          <button class="btn btn-dark" type="submit">Avisarme</button>
+        </div>
+        <p class="tiny muted form-msg" aria-live="polite"></p>
+      </form>
     </div>`;
   const draw = () => {
     const p = list[i];
     const price = priceOf(p);
     const href = `producto.html?p=${encodeURIComponent(p.slug)}`;
+    const col = collections.find(c => c.id === p.collection_id);
     box.querySelector('.pm-body').innerHTML = `
-      <a href="${href}" class="pm-img">${img(p.images[0], p.name, '[Foto de preventa]')}</a>
+      <a href="${href}" class="pm-img">
+        ${img(p.images[0], p.name, '[Foto de preventa]')}
+        ${col ? `<span class="pm-col">Colección ${esc(col.name)}</span>` : ''}
+      </a>
       <div class="pm-text">
         <p class="eyebrow">Preventa${p.launch_date ? ` · Lanzamiento ${esc(p.launch_date)}` : ''}</p>
         <h2>${esc(p.name)}</h2>
         ${p.short_desc ? `<p class="muted small">${esc(p.short_desc)}</p>` : ''}
         ${price !== null ? `<p class="price">${formatPrice(price)}</p>` : ''}
-        <a class="btn btn-dark" href="${href}">Quiero que me avisen</a>
+        <a class="pm-link" href="${href}">Ver producto →</a>
+        ${list.length > 1 ? `
+          <div class="pm-nav">
+            <button type="button" class="ps-arrow" data-dir="-1" aria-label="Anterior">‹</button>
+            <span class="pm-count" aria-live="polite">${i + 1} / ${list.length}</span>
+            <button type="button" class="ps-arrow" data-dir="1" aria-label="Siguiente">›</button>
+          </div>` : ''}
       </div>`;
-    const count = box.querySelector('.pm-count');
-    if (count) count.textContent = `${i + 1} / ${list.length}`;
+    const form = box.querySelector('.pm-form');
+    form.dataset.product = p.id;
+    form.querySelector('.form-msg').textContent = '';
   };
   const close = () => {
     box.remove();
@@ -244,6 +257,7 @@ export function presaleModal(list) {
   const move = d => { i = (i + d + list.length) % list.length; draw(); };
   const onKey = e => {
     if (e.key === 'Escape') close();
+    if (e.target.tagName === 'INPUT') return;
     if (e.key === 'ArrowRight') move(1);
     if (e.key === 'ArrowLeft') move(-1);
   };
@@ -265,5 +279,6 @@ export function presaleModal(list) {
   document.body.append(box);
   document.body.classList.add('no-scroll');
   draw();
+  bindSubscribeForms(box);
   box.querySelector('.pm-close').focus();
 }

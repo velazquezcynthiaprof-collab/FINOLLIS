@@ -107,3 +107,18 @@ table.subs { width: 100%; border-collapse: collapse; font-size: 14px; }
 .imgs .tools { align-items: center; }
 .imgs .tools button[data-move] { font-size: 18px; text-decoration: none; padding: 2px 8px; }
 .imgs .tools button:disabled { opacity: .25; cursor: default; }
+
+/* Fotos de portada */
+.slides { display: grid; gap: 14px; margin-bottom: 12px; }
+.slide-item { display: grid; gap: 12px; padding-bottom: 14px; border-bottom: 1px dotted var(--line-soft); }
+.slide-thumb img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border: 1px solid var(--line-soft); }
+.slide-thumb .tools { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.slide-thumb .tools button { background: none; border: 0; color: var(--ink-soft); cursor: pointer; padding: 4px 6px; font-size: 12px; }
+.slide-thumb .tools button[data-smove] { font-size: 18px; }
+.slide-thumb .tools button[data-srm] { margin-left: auto; text-decoration: underline; }
+.slide-thumb .tools button:disabled { opacity: .25; cursor: default; }
+.slide-fields label:first-child { margin-top: 0; }
+.upload-wide { aspect-ratio: auto; padding: 14px; }
+@media (min-width: 760px) {
+  .slide-item { grid-template-columns: 240px minmax(0, 1fr); }
+}
