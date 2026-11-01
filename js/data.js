@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS = {
 let sb = null;
 async function client() {
   if (!sb) {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm');
     sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
   }
   return sb;
