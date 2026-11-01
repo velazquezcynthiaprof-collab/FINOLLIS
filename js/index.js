@@ -8,7 +8,7 @@ renderChrome('inicio');
 const [col, products, s] = await Promise.all([getActiveCollection(), listProducts(), getSettings()]);
 const firstOf = cat => products.find(p => p.category === cat && p.images[0])?.images[0];
 const presales = products.filter(p => p.status === 'preventa');
-const inCollection = products.filter(p => col && p.collection_id === col.id && p.status !== 'preventa');
+const inCollection = products.filter(p => col && p.collection_id === col.id);
 const cover = s.hero_image || col?.cover_url;
 
 $('#main').innerHTML = `

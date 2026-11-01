@@ -35,7 +35,7 @@ Sin configurar nada funciona con datos de ejemplo guardados solo en tu navegador
 En una terminal, dentro de esta carpeta:
 
 ```
-py -m http.server 5500
+py servir.py
 ```
 
 y entrar a http://localhost:5500 (panel: http://localhost:5500/admin.html — en demo

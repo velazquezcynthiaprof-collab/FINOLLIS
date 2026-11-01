@@ -94,3 +94,16 @@ table.subs { width: 100%; border-collapse: collapse; font-size: 14px; }
 .imgs.wide { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .imgs.wide img, .imgs.wide .upload { aspect-ratio: 16/9; }
 .nowrap { white-space: nowrap; }
+
+/* Fotos del producto */
+.imgs .photo { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.imgs .photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--line-soft); }
+.imgs .main-photo .photo img { border: 3px solid var(--ink); }
+.imgs .photo .make-main, .imgs .photo .badge-main { position: absolute; left: 4px; right: 4px; bottom: 4px; font-size: 11px; padding: 3px 4px; text-align: center; }
+.imgs .photo .badge-main { background: var(--ink); color: var(--paper); }
+.imgs .photo .make-main { background: rgba(243,238,228,.92); color: var(--ink); opacity: 0; transition: opacity .15s; }
+.imgs .photo:hover .make-main, .imgs .photo:focus-visible .make-main { opacity: 1; }
+@media (hover: none) { .imgs .photo .make-main { opacity: 1; } }
+.imgs .tools { align-items: center; }
+.imgs .tools button[data-move] { font-size: 18px; text-decoration: none; padding: 2px 8px; }
+.imgs .tools button:disabled { opacity: .25; cursor: default; }

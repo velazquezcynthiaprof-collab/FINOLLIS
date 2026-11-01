@@ -423,23 +423,35 @@ function productForm(p) {
   $('#f-status').addEventListener('change', syncLaunch);
   syncLaunch();
 
+  // Fotos: tocar una la hace principal; las flechas cambian el orden
   const drawImgs = () => {
     $('#imgs').innerHTML = images.map((u, i) => `
-      <figure>
-        <img src="${esc(u)}" alt="Foto ${i + 1}">
+      <figure class="${i ? '' : 'main-photo'}">
+        <button type="button" class="photo" data-first="${i}" aria-label="${i ? `Hacer principal la foto ${i + 1}` : 'Foto principal'}">
+          <img src="${esc(u)}" alt="Foto ${i + 1}">
+          ${i ? '<span class="make-main">Hacer principal</span>' : '<span class="badge-main">★ Principal</span>'}
+        </button>
         <div class="tools">
-          ${i ? `<button type="button" data-first="${i}">Principal</button>` : '<span class="muted">Principal</span>'}
+          <button type="button" data-move="${i}" data-dir="-1" ${i ? '' : 'disabled'} aria-label="Mover a la izquierda">‹</button>
           <button type="button" data-rm="${i}">Quitar</button>
+          <button type="button" data-move="${i}" data-dir="1" ${i < images.length - 1 ? '' : 'disabled'} aria-label="Mover a la derecha">›</button>
         </div>
       </figure>`).join('') +
       `<label class="upload">+ Subir fotos<input type="file" accept="image/*" multiple id="files"></label>`;
   };
   drawImgs();
   $('#imgs').addEventListener('click', e => {
-    const f = e.target.closest('[data-first]'), r = e.target.closest('[data-rm]');
-    if (f) images.unshift(...images.splice(f.dataset.first, 1));
-    if (r) images.splice(r.dataset.rm, 1);
-    if (f || r) drawImgs();
+    const f = e.target.closest('[data-first]'), r = e.target.closest('[data-rm]'), m = e.target.closest('[data-move]');
+    if (f) images.unshift(...images.splice(Number(f.dataset.first), 1));
+    if (r) images.splice(Number(r.dataset.rm), 1);
+    if (m) {
+      const i = Number(m.dataset.move), j = i + Number(m.dataset.dir);
+      [images[i], images[j]] = [images[j], images[i]];
+    }
+    if (f || r || m) {
+      drawImgs();
+      if (f && f.dataset.first !== '0') toast('Foto principal cambiada · tocá Guardar para aplicarlo');
+    }
   });
   $('#imgs').addEventListener('change', async e => {
     if (e.target.id !== 'files') return;

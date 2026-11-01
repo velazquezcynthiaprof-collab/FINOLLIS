@@ -8,7 +8,7 @@ const params = new URLSearchParams(location.search);
 let cat = ['ropa', 'accesorios'].includes(params.get('cat')) ? params.get('cat') : 'todo';
 
 // Colecciones que tienen productos para mostrar; primero la activa
-const withItems = cols.filter(c => products.some(p => p.collection_id === c.id && p.status !== 'preventa'))
+const withItems = cols.filter(c => products.some(p => p.collection_id === c.id))
   .sort((a, b) => b.active - a.active);
 let col = withItems.find(c => c.id === params.get('c')) || withItems[0] || null;
 
@@ -47,8 +47,8 @@ function render() {
 
 function draw() {
   document.querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
-  // Solo productos de esta colección (los que no tienen colección no aparecen acá)
-  const list = products.filter(p => p.collection_id === col.id && p.status !== 'preventa' && (cat === 'todo' || p.category === cat));
+  // Solo productos de esta colección (incluidas sus preventas); los que no tienen colección no aparecen acá
+  const list = products.filter(p => p.collection_id === col.id && (cat === 'todo' || p.category === cat));
   $('#grid').innerHTML = list.length
     ? `<div class="grid">${list.map(p => productCard(p)).join('')}</div>`
     : '<p class="empty">No hay productos en esta categoría por ahora.</p>';
