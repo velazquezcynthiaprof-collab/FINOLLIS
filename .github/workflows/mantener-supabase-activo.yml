@@ -1,0 +1,27 @@
+# Supabase (plan gratuito) pausa el proyecto si pasa ~7 días sin consultas.
+# Esta tarea corre en los servidores de GitHub una vez por día y hace una consulta
+# mínima de SOLO LECTURA (lee una clave de los textos de la portada) con la clave
+# pública que ya usa la web. No modifica nada.
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: '17 12 * * *'   # todos los días ~09:17 de Uruguay
+  workflow_dispatch:         # permite correrla a mano desde la pestaña Actions
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Consulta de lectura a Supabase
+        env:
+          URL: https://hnqyryctukspxbwicyme.supabase.co
+          KEY: sb_publishable_xl0l9ptL1Hb6oey53uD4Bw_e1i8WjZN
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            "$URL/rest/v1/settings?select=key&limit=1" \
+            -H "apikey: $KEY" -o /dev/null -w "Supabase respondió %{http_code}\n"
